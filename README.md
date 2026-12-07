@@ -42,4 +42,4 @@ The PDF is included. To rebuild it after regenerating figures, run `tectonic rep
 
 A. Salam and A. El Hibaoui (2018), [Power Consumption of Tetouan City](https://doi.org/10.24432/C5B034), UCI Machine Learning Repository, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original archive is included as tet.zip. Daily summaries, forecasts and figures are derived here. Source load units are unspecified. The final observation is December 30 at 23:50. Headroom is a forecast spread, not a physical reserve requirement.
 
-Generative AI assisted with Python implementation, debugging, analysis, test design and English report drafting. The repository includes executable checks and the underlying outputs for review.
+Generative AI assisted with Python implementation, debugging and English report drafting. The repository includes executable checks and the underlying outputs for review.
