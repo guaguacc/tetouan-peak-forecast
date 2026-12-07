@@ -1,0 +1,137 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx,booktabs,amsmath,url,fontspec}
+\setmainfont{Times New Roman}
+\begin{document}
+\title{Does Recent Weather Improve Day-Ahead Peak Load Forecasts in Tetouan?}
+\author{\IEEEauthorblockN{Yuhao Cao}\IEEEauthorblockA{DATASCI 507 --- Individual Final Project, Fall 2026}}
+\maketitle
+\begin{abstract}
+A forecast can cover more daily peaks simply by setting a higher limit. Can recent weather help allocate that margin more selectively? Over 213 held-out days, adding lagged weather to quantile boosting reduced 0.90 pinball loss from 534.1 to 523.6 and mean headroom by 5.8\%. Coverage rose from 194 to 195 days. A paired block bootstrap gave a 95\% interval of $[-26.8,6.1]$ for the loss difference. Most savings came on ordinary days. On June 28, the weather model missed a rebound despite a visible warming trend. These results favor selective use of weather over a general increase in headroom.
+\end{abstract}
+\section{Introduction}
+On May 27, 2017, demand in Tetouan peaked at 19:20. A forecast based on the previous Saturday plus a 2.89\% allowance was exceeded for just three ten-minute readings. Was there a warning the night before? Would reacting to such signals improve forecasts across seasons?
+
+The three distribution zones in the UCI data \cite{data} can peak hours apart. Over the first 151 days, summing separate maxima overstated simultaneous peak demand by a median of 0.29\% and a maximum of 2.98\%. The latter exceeds the entire pilot allowance.
+
+Hong and Fan \cite{hong} distinguish evaluating probabilistic forecasts from valuing them for a particular decision. Here a quantile score penalizes both misses and excess. Headroom is the difference between upper and central forecasts. Translating it into an operating reserve would require capacity, outage and cost data.
+
+Gradient boosting fits successive trees to reduce a specified loss \cite{friedman}. It allows a controlled test of weather with identical calendar and load inputs. A complementary approach transfers knowledge from other series. Original Chronos models tokenize scaled observations \cite{chronos}. Chronos-Bolt groups observations into patches and predicts quantiles directly \cite{bolt}. A frozen Bolt model tests how far load history alone can go without fitting a local regression. Its pretraining may include related public data, limiting claims of generalization.
+
+\section{Data and methods}
+\subsection{Forecast origin and pilot}
+The archive contains 52,416 unique readings from January 1 through December 30, 2017, with 144 per day. December 31 is absent. For day $d$ and zone $z$ the target is
+\begin{equation}
+y_d=\max_{t\in d}\sum_{z=1}^{3}x_{zt}.
+\end{equation}
+Loads retain the source scale because the archive specifies no physical unit. Forecasts use observations through 23:50 on $d-1$, assuming immediate availability. Duplicate and off-grid timestamps trigger errors. Incomplete days invalidate affected predictors, with a weekly fallback when its reference is available. All methods scored every test day without fallback.
+
+The weekly rule uses $y_{d-7}$ as its central estimate. The nearest-rank 90th percentile of $y_d/y_{d-7}-1$ over February and March gives a fixed 2.886\% allowance. It reduced April misses from 20 to 2 and May misses from 27 to 5. Four of 16 unusually warm days exceeded the limit, compared with three of 45 other days. This observation motivated the weather test.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{pilot.pdf}
+\caption{Development replay. Each dark line shows the same weekday one week earlier. The dashed weekly limit is fixed before each day begins.}
+\label{pilot}
+\end{figure}
+
+Fig.~\ref{pilot} shows an early signal in demand. On May 26, hourly mean load exceeded its weekly reference in 18 of 24 hours. The peak was already 7.01\% above the previous Friday. On May 27, 15 hourly means exceeded their references and the peak rose 7.78\% week over week. Daily temperature maxima were nearly identical (22.29 and 22.24). A demand shift was visible without a further temperature rise.
+
+\subsection{Matched regressions and benchmark}
+Both regressions predict the relative change $y_d/y_{d-1}-1$ at quantiles 0.50 and 0.90, then invert the transformation using yesterday's known peak. Inputs are weekday, month, peaks at lags one and seven, and the mean, sample standard deviation and maximum of the last seven peaks. Weather adds yesterday's maximum temperature, yesterday's mean humidity and the change in maximum temperature from three days ago to yesterday.
+
+Each fit uses 60 trees, a learning rate of 0.05 and at least six observations per leaf. Training expands monthly using only completed days. Averaging April--May upper losses across the two regressions gave 391.9 for depth one and 379.7 for depth two. Both use depth two from June onward. Frozen Chronos-Bolt-Small receives all earlier daily peaks and returns one-step quantiles on CPU. No predictor uses target-day weather.
+
+\subsection{Calibration and evaluation}
+For median $m_d$ and upper forecast $u_d$, the pipeline floors the upper estimate at $m_d$. A second version adds the 38th smallest of the previous 42 raw residuals $y_i-u_i$, again flooring at $m_d$. April and May supply the initial history. A correction may be negative.
+
+For error $e=y_d-u_d$, the primary loss is
+\begin{equation}
+L(e)=0.9\max(e,0)+0.1\max(-e,0).
+\end{equation}
+A shortfall costs nine times an equal excess. Secondary measures are mean absolute error (MAE) of the central estimate, coverage, mean headroom and worst shortfall. A warm day exceeds the 54th smallest maximum temperature of the preceding 60 days. This label is retrospective.
+
+For each of 10,000 draws, the analysis samples 31 contiguous seven-day blocks with replacement and trims to 213 dates. Paired differences retain their original weather labels. The 2.5th and 97.5th percentiles of resampled means give uncertainty intervals.
+
+\section{Results}
+\begin{table}[t]
+\caption{June 1--December 30. Lower loss is better.}
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Method & Loss & MAE & Cover & Margin & Max miss\\
+\midrule
+Weekly &1039.9&3772&80.8\%&2954&13545\\
+Bolt &521.2&2087&87.3\%&3119&6398\\
+Load &534.1&1944&91.1\%&3485&4905\\
+Weather &523.6&1956&91.5\%&3281&5092\\
+\midrule
+Weekly + corr. &831.2&3772&86.9\%&4538&11218\\
+Bolt + corr. &535.9&2087&85.9\%&3286&5718\\
+Load + corr. &553.0&1944&89.7\%&3327&5425\\
+Weather + corr. &529.2&1956&90.1\%&3117&5768\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{comparison.pdf}
+\caption{Correction reduces weekly loss at the cost of a larger margin. For both regressions it trims the margin and raises loss.}
+\end{figure}
+
+\subsection{Does weather earn its margin?}
+Weather reduced raw loss by 1.95\% relative to Load (Table I). Mean headroom fell by 204 units. Dividing each margin by the previous week's peak gives average margins of 3.17\% and 3.38\%, respectively. The paired loss difference was $-10.4$ with interval $[-26.8,6.1]$. Weather improved four of seven months. Its largest gain came in December (427.9 to 353.4), while June loss rose from 502.7 to 538.4.
+
+Coverage hides a cost. Mean excess fell from 3995.6 to 3791.2, but mean shortfall rose from 149.4 to 160.6, counting zeros on days without a shortfall. Thus one fewer miss coexisted with greater average unmet demand relative to the forecast. Excess savings outweighed this penalty under the specified score.
+
+On 190 ordinary days both regressions covered 176 peaks. Weather reduced mean headroom from 3341 to 3114. On 23 warm days it reduced mean headroom from 4672 to 4663 and covered 19 peaks instead of 18. The warm-day loss difference was $-20.9$ with interval $[-51.0,7.0]$. One extra covered day gives limited support for routinely increasing warm-day margins.
+
+\subsection{Benchmarks and calibration}
+Bolt achieved the lowest raw loss, 2.5 units below Weather, yet covered only 87.3\% of days. Load had the lowest MAE. Fig.~2 shows why automatic calibration can be costly. Weekly loss fell by 20.1\%, whereas Weather loss rose by 5.6 units even as coverage moved closer to 90\%. Among corrected models, Weather beat Load by 23.8 units (interval $[-38.6,-5.1]$). This advantage over corrected Load does not imply that correcting Weather improved its own score.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{miss.pdf}
+\caption{Largest held-out Weather miss. June 27 stayed below its weekly profile in every hourly average. The next evening's rebound broke the limit for 17 ten-minute readings.}
+\end{figure}
+
+\begin{table}[t]
+\caption{Raw monthly losses and average Weather excess and shortfall, including zeros. December ends on the 30th.}
+\centering\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Month & Days & Load loss & Weather loss & Excess & Shortfall\\
+\midrule
+Jun &30&502.7&538.4&2482&322\\
+Jul &31&707.7&696.7&5254&190\\
+Aug &31&731.9&739.7&5826&175\\
+Sep &30&422.3&423.9&2903&148\\
+Oct &31&249.5&242.9&2429&0\\
+Nov &30&693.6&666.7&4037&292\\
+Dec &30&427.9&353.4&3534&0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Seasonal variation}
+Table II separates two ways a forecast can be costly. August had the largest mean excess, even though Weather missed only two of its 31 peaks. By contrast, June saw six misses in 30 days and the largest mean shortfall. The same fixed penalty for a shortfall applies in both months. In August, the excess term alone contributed 582.6 of the 739.7 loss units. In June, shortfalls accounted for about 290 of 538.4 units. Raising the upper limit uniformly would address the June errors at the expense of months already carrying large margins.
+
+October and December illustrate why a perfect coverage rate is ambiguous. Neither month had a miss, yet December carried 1105 more units of daily excess on average. With only about 30 observations per month, neither result demonstrates that the next month's coverage will be similarly high.
+
+\subsection{What could be known on June 27?}
+By 23:50 the latest peak was 96,441, down 8.19\% from the prior Tuesday. Yet the seven-day mean was 104,031 and the preceding Wednesday had peaked at 104,847. Maximum temperature had risen by 2.83 over two days to 27.65. The latest demand suggested weakness, while the weekly level and warming trend gave reasons to allow for a rebound.
+
+Weather set a median of 97,226 and an upper estimate of 97,965, just 739 apart. Load set its limit at 98,152. The next day's temperature maximum of 29.53 was unavailable at issue time. At 20:40 demand reached 103,057, exceeding Weather by 5092 (Fig.~3). Compared with 20:40 the night before, zones 1, 2 and 3 added 4196, 3024 and 1040 units respectively. Both the weekly limit of 107,873 and Bolt's 103,554 covered the rebound.
+
+The weekly reference warned that the narrow margin was fragile. Applying that rule indiscriminately would have been costly, as its full-period loss shows. A future test could flag disagreement between yesterday's peak and the weekly reference and evaluate that rule on a fresh year.
+
+\section{Conclusion}
+Under the prespecified loss rule, weather earns a modest preference over the matched load regression. The practical gain was a 5.8\% smaller average allowance with one additional day covered. The interval includes zero, the largest shortfall worsened, and only 23 warm days were observed. One summer cannot establish persistence. A next study should compare lagged observations with archived forecasts available at issue time across multiple years and explicit shortage costs.
+
+\section*{Reproducibility}
+The repository includes data, forecasts, monthly results and replay tests. Replacing all readings from June 15 onward with extreme values left that day's predictions unchanged. Generative AI assisted with coding, analysis, validation and writing.
+
+\begin{thebibliography}{5}
+\bibitem{data} A. Salam and A. El Hibaoui, “Power consumption of Tetouan City,” UCI Machine Learning Repository, 2018, doi: 10.24432/C5B034.
+\bibitem{hong} T. Hong and S. Fan, “Probabilistic electric load forecasting: A tutorial review,” \emph{Int. J. Forecasting}, vol. 32, no. 3, pp. 914--938, 2016.
+\bibitem{friedman} J. H. Friedman, “Greedy function approximation: A gradient boosting machine,” \emph{Ann. Statist.}, vol. 29, no. 5, pp. 1189--1232, 2001.
+\bibitem{chronos} A. F. Ansari \emph{et al.}, “Chronos: Learning the language of time series,” arXiv:2403.07815, 2024.
+\bibitem{bolt} Amazon, “Chronos-Bolt-Small,” Hugging Face model card. [Online]. Available: \url{https://huggingface.co/amazon/chronos-bolt-small}
+\end{thebibliography}
+\end{document}
