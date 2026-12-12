@@ -2,17 +2,15 @@
 
 **Yuhao Cao** · DATASCI 507 · Fall 2026
 
-**[Download the interactive dashboard](https://github.com/guaguacc/tetouan-peak-forecast/raw/refs/heads/feature/forecast-explorer/index.html)** · Open the saved HTML file in your browser. No installation required.
-
-[![Forecast dashboard showing the Weather model’s raw upper forecast and 18 missed peaks across 213 days](docs/images/dashboard.png)](docs/images/dashboard.png)
-
-[Read the three-page IEEE report](report.pdf) · [Daily predictions](forecasts.csv) · [Monthly and subgroup results](metrics.csv) · [Paired uncertainty estimates](paired.csv)
+[Read the three-page IEEE report](report.pdf) · [Daily predictions](forecasts.csv) · [Monthly and subgroup results](metrics.csv) · [Paired uncertainty estimates](paired.csv) · [Dashboard](#explore-the-forecasts-offline-optional)
 
 ## Model comparison
 
 On 213 days from June 1 to December 30, 2017, lagged weather reduced mean headroom by **5.8%** and covered **one additional daily peak**. The raw loss difference (Weather minus Load) was −10.42, with a seven-day block bootstrap interval of [−26.79, 6.10]. The gain is uncertain. On June 28, a narrow forecast missed a rebound across all three zones.
 
-[![Raw and corrected loss and mean headroom for Weekly, Bolt, Load and Weather](docs/images/comparison.png)](comparison.pdf)
+<p align="center">
+  <a href="comparison.pdf"><img src="docs/images/comparison.png" width="420" alt="Raw and corrected loss and mean headroom for Weekly, Bolt, Load and Weather"></a>
+</p>
 
 | Raw model | 0.90 loss ↓ | Coverage | Mean headroom | Largest shortfall |
 |---|---:|---:|---:|---:|
@@ -25,11 +23,19 @@ On 213 days from June 1 to December 30, 2017, lagged weather reduced mean headro
 
 The Weather upper forecast covered June 27 but fell short by **5,092** the next evening. The teal line shows observed load, and the dashed line marks the raw upper forecast.
 
-[![June 27 and 28 load curves compared with the prior week and the Weather upper forecast](docs/images/miss.png)](miss.pdf)
+<p align="center">
+  <a href="miss.pdf"><img src="docs/images/miss.png" width="400" alt="June 27 and 28 load curves compared with the prior week and the Weather upper forecast"></a>
+</p>
 
-## Explore the forecasts offline
+## Explore the forecasts offline (optional)
 
-Download [index.html](index.html) and open the saved file in a browser. It includes the test predictions and runs without a server or network connection. Switch between raw and corrected forecasts, then select a month or temperature group. The chart starts at the largest signed error. Hover, tap or use the arrow keys to inspect a date. The introductory finding always describes the full raw test period.
+**[Download the interactive dashboard](https://github.com/guaguacc/tetouan-peak-forecast/raw/refs/heads/feature/forecast-explorer/index.html)** · Open the saved HTML file in your browser. No installation required.
+
+<p align="center">
+  <a href="docs/images/dashboard.png"><img src="docs/images/dashboard.png" width="380" alt="Forecast dashboard showing the Weather model’s raw upper forecast and 18 missed peaks across 213 days"></a>
+</p>
+
+The dashboard includes the test predictions and runs without a server or network connection. Switch between raw and corrected forecasts, then select a month or temperature group. The chart starts at the largest signed error. Hover, tap or use the arrow keys to inspect a date. The introductory finding always describes the full raw test period.
 
 After updating the CSV files, run `python3 dashboard.py` from the repository root. This standard-library script checks the test calendar and shared observations, then recomputes counts, coverage, pinball loss and headroom for all 80 rows in metrics.csv before rebuilding the page. The study narrative is fixed to the submitted results.
 
