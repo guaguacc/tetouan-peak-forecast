@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tetouan · Peak forecast explorer</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f2f5f4;color:#122f37;margin:0;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1120px,92%);margin:34px auto}
+header,.row,nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+header{font:600 13px monospace;letter-spacing:1px;border-bottom:1px solid #cbd6d4;padding-bottom:20px}
+a{color:#006e65}
+h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.055em;line-height:1.1;margin:36px 0 10px}
+p,small,label{color:#48616a}
+p{max-width:790px;margin:8px 0 24px}
+nav{justify-content:start;margin:24px 0}
+select{font:inherit;color:#12373c;background:white;border:1px solid #b8ceca;border-radius:8px;padding:9px;display:block;width:100%}
+label{font-size:14px;flex:1;min-width:145px}
+section{background:white;border:1px solid #dae4e1;border-radius:16px;padding:clamp(14px,3vw,30px);margin:16px 0}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;background:#103c42;color:white}
+#stats small{color:#bcdbd7}
+strong{display:block;font-size:clamp(24px,3vw,36px);letter-spacing:-.04em}
+h2{margin:0;font-size:20px}
+canvas{width:100%;height:310px;display:block;touch-action:pan-y}
+output{display:block;min-height:50px;font:14px/1.7 monospace}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{text-align:right;padding:12px 8px;border-bottom:1px solid #e1e9e6}
+tr>*:first-child{text-align:left}
+.active{background:#e3f6ee;color:#00584c}
+@media(max-width:650px){#stats{grid-template-columns:1fr 1fr}table{font-size:14px}canvas{height:250px}}
+</style>
+<main>
+<header><span>TETOUAN / 2017</span><span>YUHAO CAO · DATASCI 507</span></header>
+<h1>Day-ahead peak forecasts</h1>
+<p>Does recent weather help? Across 213 test days, Weather covered one more peak than Load with 5.8% less mean headroom. The raw loss difference remains uncertain (95% block bootstrap interval −26.79 to 6.10).</p>
+<nav aria-label="Forecast filters">
+<label>Model<select id="model"></select></label>
+<label>Upper forecast<select id="variant"><option value="upper">Raw</option><option value="adjusted">42-day correction</option></select></label>
+<label>Test days<select id="group"></select></label>
+</nav>
+<section id="stats" aria-live="polite"></section>
+<section>
+<div class="row"><h2 id="title"></h2><small>━ Actual　<b style="color:#008476">━ Upper</b>　<b style="color:#c04421">● Miss</b></small></div>
+<canvas tabindex="0" aria-label="Daily peak chart. Use left and right arrows to inspect dates."></canvas>
+<output aria-live="polite"></output>
+<small>Point, tap or use arrow keys to inspect a day. Dates are evenly spaced within the selection. Load units were unspecified in the source.</small>
+</section>
+<section>
+<h2>Compare models</h2>
+<div style="overflow:auto"><table>
+<thead><tr><th>Model</th><th>0.90 loss ↓</th><th>Coverage</th><th>Headroom</th><th>Misses</th></tr></thead>
+<tbody></tbody></table></div>
+</section>
+<p>Coverage counts days when the upper forecast reached the observed peak. Headroom is the average gap between the upper and central forecasts. A miss costs nine times as much as an equal overestimate. Warm days are identified retrospectively.</p>
+</main>
+<script>
+const data = /*DATA*/;
+const $ = selector => document.querySelector(selector);
+const model = $('#model'), variant = $('#variant'), group = $('#group');
+const canvas = $('canvas'), ctx = canvas.getContext('2d');
+const models = Object.keys(data.series);
+for (const name of models) model.add(new Option(name, name));
+const labels = ['All days','Warm days','Other days','June','July','August','September','October','November','December'];
+data.groups.forEach((key,i) => group.add(new Option(labels[i], key)));
+const fmt = n => n.toLocaleString('en-US',{maximumFractionDigits:1,minimumFractionDigits:1});
+let dates, actual, upper, cursor;
+function update(){
+  dates = Object.keys(data.observed).sort().filter(d =>
+    ['all', d.slice(0,7), data.observed[d][1] ? 'hot' : 'other'].includes(group.value));
+  actual = dates.map(d => data.observed[d][0]);
+  const n = dates.length;
+  $('#title').textContent = model.value + ' · ' + n + ' days';
+  $('tbody').replaceChildren();
+  for (const name of models){
+    const records = dates.map(d => data.series[name][d]);
+    const bounds = records.map(r => r[variant.value]);
+    const errors = actual.map((a,i) => a-bounds[i]);
+    const misses = errors.filter(e => e>0).length;
+    const values = [
+      fmt(errors.reduce((s,e) => s+Math.max(.9*e,-.1*e),0)/n),
+      fmt(100*(n-misses)/n)+'%',
+      fmt(records.reduce((s,r,i) => s+bounds[i]-r.mid,0)/n), misses
+    ];
+    const row = $('tbody').insertRow();
+    for (const value of [name,...values]) row.insertCell().textContent = value;
+    if (name === model.value){
+      upper = bounds;
+      cursor = errors.indexOf(Math.max(...errors));
+      row.className = 'active';
+      $('#stats').innerHTML = ['0.90 loss','Coverage','Mean headroom','Missed peaks']
+        .map((label,i) => '<div><small>'+label+'</small><strong>'+values[i]+'</strong></div>').join('');
+    }
+  }
+  draw();
+}
+function draw(){
+  const w = canvas.clientWidth, h = canvas.clientHeight, scale = devicePixelRatio;
+  canvas.width = w*scale;
+  canvas.height = h*scale;
+  ctx.scale(scale,scale);
+  const low = Math.floor(Math.min(...actual,...upper)/5000)*5000;
+  const high = Math.ceil(Math.max(...actual,...upper)/5000)*5000;
+  const x = i => 44+i*(w-68)/(dates.length-1);
+  const y = v => h-34-(v-low)*(h-60)/(high-low);
+  ctx.font = '12px system-ui';
+  ctx.fillStyle = '#53696e';
+  for(let i=0;i<=4;i++){
+    const v = low+(high-low)*i/4;
+    ctx.fillText(+(v/1000).toFixed(1)+'k',0,y(v)+4);
+    ctx.fillStyle = '#e1e9e6';
+    ctx.fillRect(44,y(v),w-68,1);
+    ctx.fillStyle = '#53696e';
+  }
+  ctx.textAlign = 'center';
+  const ticks = Math.max(2,Math.floor((w-68)/92));
+  for(let i=0;i<=ticks;i++){
+    const j = Math.round(i*(dates.length-1)/ticks);
+    ctx.fillText(dates[j].slice(5),x(j),h-10);
+  }
+  function line(values,color){
+    ctx.beginPath();
+    values.forEach((v,i) => ctx.lineTo(x(i),y(v)));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+  }
+  line(upper,'#008476');
+  line(actual,'#122f37');
+  ctx.fillStyle = '#d44c25';
+  actual.forEach((v,i) => {
+    if(v<=upper[i]) return;
+    ctx.beginPath();
+    ctx.arc(x(i),y(v),3.5,0,2*Math.PI);
+    ctx.fill();
+  });
+  ctx.fillStyle = '#64787b';
+  ctx.fillRect(x(cursor),12,1,h-42);
+  const gap = upper[cursor]-actual[cursor];
+  $('output').textContent = dates[cursor]+'  ·  Actual '+fmt(actual[cursor])+
+    '  ·  Upper '+fmt(upper[cursor])+(gap<0?'  ·  Missed by ':'  ·  Covered by ')+fmt(Math.abs(gap));
+}
+function inspect(event){
+  const fraction = (event.offsetX-44)/(canvas.clientWidth-68);
+  cursor = Math.round(Math.max(0,Math.min(1,fraction))*(dates.length-1));
+  draw();
+}
+canvas.onpointermove = inspect;
+canvas.onpointerdown = inspect;
+canvas.onkeydown = event => {
+  if(!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  cursor = Math.max(0,Math.min(dates.length-1,cursor+(event.key==='ArrowLeft'?-1:1)));
+  draw();
+};
+$('nav').onchange = update;
+window.onresize = draw;
+update();
+</script></html>

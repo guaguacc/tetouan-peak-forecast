@@ -13,6 +13,12 @@ On 213 days from June 1 to December 30, 2017, lagged weather reduced mean headro
 | Load | 534.1 | 91.1% | 3485 | 4905 |
 | Weather | 523.6 | 91.5% | 3281 | 5092 |
 
+## Explore the forecasts offline
+
+Download [index.html](index.html) and open the saved file in a browser. It includes the test predictions and runs without a server or network connection. Switch between raw and corrected forecasts, then select a month or temperature group. The chart starts at the largest signed error. Hover, tap or use the arrow keys to inspect a date. The introductory finding always describes the full raw test period.
+
+After updating the CSV files, run `python3 dashboard.py` from the repository root. This standard-library script checks the test calendar and shared observations, then recomputes counts, coverage, pinball loss and headroom for all 80 rows in metrics.csv before rebuilding the page. The study narrative is fixed to the submitted results.
+
 ## Reproduce the study
 
 Run from the repository root with Python 3.11. CPU inference is sufficient. The first full run downloads the public [Amazon checkpoint](https://huggingface.co/amazon/chronos-bolt-small) from Hugging Face (about 183 MiB). No GPU or private data are required.
