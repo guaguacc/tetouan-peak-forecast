@@ -2,9 +2,17 @@
 
 **Yuhao Cao** · DATASCI 507 · Fall 2026
 
+**[Download the interactive dashboard](https://github.com/guaguacc/tetouan-peak-forecast/raw/refs/heads/feature/forecast-explorer/index.html)** · Open the saved HTML file in your browser. No installation required.
+
+[![Forecast dashboard showing the Weather model’s raw upper forecast and 18 missed peaks across 213 days](docs/images/dashboard.png)](docs/images/dashboard.png)
+
 [Read the three-page IEEE report](report.pdf) · [Daily predictions](forecasts.csv) · [Monthly and subgroup results](metrics.csv) · [Paired uncertainty estimates](paired.csv)
 
+## Model comparison
+
 On 213 days from June 1 to December 30, 2017, lagged weather reduced mean headroom by **5.8%** and covered **one additional daily peak**. The raw loss difference (Weather minus Load) was −10.42, with a seven-day block bootstrap interval of [−26.79, 6.10]. The gain is uncertain. On June 28, a narrow forecast missed a rebound across all three zones.
+
+[![Raw and corrected loss and mean headroom for Weekly, Bolt, Load and Weather](docs/images/comparison.png)](comparison.pdf)
 
 | Raw model | 0.90 loss ↓ | Coverage | Mean headroom | Largest shortfall |
 |---|---:|---:|---:|---:|
@@ -12,6 +20,12 @@ On 213 days from June 1 to December 30, 2017, lagged weather reduced mean headro
 | Chronos-Bolt-Small | 521.2 | 87.3% | 3119 | 6398 |
 | Load | 534.1 | 91.1% | 3485 | 4905 |
 | Weather | 523.6 | 91.5% | 3281 | 5092 |
+
+## The June 28 miss
+
+The Weather upper forecast covered June 27 but fell short by **5,092** the next evening. The teal line shows observed load, and the dashed line marks the raw upper forecast.
+
+[![June 27 and 28 load curves compared with the prior week and the Weather upper forecast](docs/images/miss.png)](miss.pdf)
 
 ## Explore the forecasts offline
 
